@@ -97,6 +97,64 @@ for more information on how to configure it.
 
 At the very least, you'll want to change `SECRET_KEY` and `SQLALCHEMY_DATABASE_URI`. Continue reading for more about each of these.
 
+## Configuration Loading Order
+
+Understanding the order in which Superset loads configuration helps avoid surprises when
+overriding values. Configuration is resolved in the following sequence, where each step
+can override values set by previous steps:
+
+1. **Default configuration** (`superset/config.py`) — All built-in defaults are defined here.
+2. **User configuration file** — Loaded via one of two mechanisms (checked in this order):
+   - If the `SUPERSET_CONFIG_PATH` environment variable is set, the file at that path is
+     loaded and all uppercase attributes are applied as overrides.
+   - Otherwise, if a `superset_config` module is found on the Python path, it is imported
+     via `from superset_config import *`.
+3. **Environment variable overrides** — A small set of configuration keys can be overridden
+   directly via specially-prefixed environment variables. These are applied last and take
+   the highest precedence:
+   - `SUPERSET__SQLALCHEMY_DATABASE_URI` → sets `SQLALCHEMY_DATABASE_URI`
+   - `SUPERSET__SQLALCHEMY_EXAMPLES_URI` → sets `SQLALCHEMY_EXAMPLES_URI`
+
+```text
+┌─────────────────────────────────────────────────────────┐
+│  superset/config.py  (defaults)                         │
+├─────────────────────────────────────────────────────────┤
+│  superset_config.py  (user overrides via file/module)   │
+├─────────────────────────────────────────────────────────┤
+│  SUPERSET__* environment variables  (highest priority)  │
+└─────────────────────────────────────────────────────────┘
+```
+
+:::note
+Only **uppercase** names from `superset_config.py` are recognized as configuration
+parameters. Helper functions, lowercase variables, or imports in your config file are
+ignored during the override process when using `SUPERSET_CONFIG_PATH`.
+:::
+
+### Verifying which configuration file is loaded
+
+When Superset successfully loads a user configuration file, it prints a cyan-colored
+message to the console:
+
+```text
+Loaded your LOCAL configuration at [/path/to/superset_config.py]
+```
+
+If you do not see this message during startup, your configuration file is not being
+picked up. Verify that either:
+
+- `SUPERSET_CONFIG_PATH` points to the correct absolute file path, or
+- `superset_config.py` is located in a directory on your `PYTHONPATH`.
+
+### Troubleshooting configuration loading
+
+| Symptom | Likely Cause | Fix |
+| ------- | ------------ | --- |
+| Config values are not applied | File not on `PYTHONPATH` and `SUPERSET_CONFIG_PATH` not set | Set `SUPERSET_CONFIG_PATH` or add the directory to `PYTHONPATH` |
+| `ModuleNotFoundError: superset_config` | Python cannot find the module | Verify the file location and `PYTHONPATH` |
+| `Failed to import config` error in logs | Syntax error or import failure in `superset_config.py` | Check the file for Python syntax errors and missing dependencies |
+| Environment variable override not working | Using wrong prefix | Use `SUPERSET__` (double underscore) prefix, e.g., `SUPERSET__SQLALCHEMY_DATABASE_URI` |
+
 ## Specifying a SECRET_KEY
 
 ### Adding an initial SECRET_KEY
