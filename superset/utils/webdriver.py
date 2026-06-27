@@ -54,8 +54,6 @@ PLAYWRIGHT_INSTALL_MESSAGE = (
 )
 
 if TYPE_CHECKING:
-    from typing import Any
-
     from flask_appbuilder.security.sqla.models import User
 
 try:
@@ -68,14 +66,11 @@ try:
         TimeoutError as PlaywrightTimeout,
     )
 except ImportError:
-    from typing import Any
-
-    # Define dummy classes when playwright is not available
-    BrowserContext = Any
-    PlaywrightError = Exception
-    PlaywrightTimeout = Exception
-    Locator = Any
-    Page = Any
+    BrowserContext = object
+    PlaywrightError: type[Exception] = Exception  # type: ignore[no-redef]
+    PlaywrightTimeout: type[Exception] = Exception  # type: ignore[no-redef]
+    Locator = object
+    Page = object
     sync_playwright = None
 
 
@@ -237,7 +232,9 @@ class WebDriverPlaywright(WebDriverProxy):
                 err_msg_div = page.locator(".ant-modal-content .ant-modal-body")
                 #
                 # # collect error message
-                error_messages.append(err_msg_div.text_content())
+                text = err_msg_div.text_content()
+                if text is not None:
+                    error_messages.append(text)
                 #
                 # # Use HTML so that error messages are shown in the same style (color)
                 error_as_html = err_msg_div.inner_html().replace("'", "\\'")
