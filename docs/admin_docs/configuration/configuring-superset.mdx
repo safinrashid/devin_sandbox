@@ -13,7 +13,7 @@ Superset exposes hundreds of configurable parameters through its
 [config.py module](https://github.com/apache/superset/blob/master/superset/config.py). The
 variables and objects exposed act as a public interface of the bulk of what you may want
 to configure, alter and interface with. In this python module, you'll find all these
-parameters, sensible defaults, as well as rich documentation in the form of comments
+parameters, sensible defaults, as well as rich documentation in the form of comments.
 
 To configure your application, you need to create your own configuration module, which
 will allow you to override few or many of these parameters. Instead of altering the core module,
@@ -39,6 +39,44 @@ ENV SUPERSET_CONFIG_PATH /app/superset_config.py
 Docker compose deployments handle application configuration differently using specific conventions.
 Refer to the [docker compose tips & configuration](/admin-docs/installation/docker-compose#docker-compose-tips--configuration)
 for details.
+
+### Configuration loading order
+
+Superset resolves configuration in the following order, where later sources override earlier ones:
+
+1. **Defaults in `superset/config.py`** — The built-in defaults shipped with Superset.
+2. **`superset_config.py` overrides** — Loaded by one of two methods (checked in this order):
+   - If the `SUPERSET_CONFIG_PATH` environment variable is set, Superset loads the file at that
+     path directly using `importlib`. This is useful when the config file is not on the Python
+     module search path (e.g. when running via pex or in a container with a custom layout).
+   - Otherwise, if a `superset_config` module is found on the `PYTHONPATH`, Superset imports it
+     with `from superset_config import *`. Only uppercase attributes are applied.
+3. **`SUPERSET__*` environment variables** — After the config file is loaded, Superset checks for
+   a small set of environment variables that override specific settings. The supported variables
+   are:
+   - `SUPERSET__SQLALCHEMY_DATABASE_URI` — overrides `SQLALCHEMY_DATABASE_URI`
+   - `SUPERSET__SQLALCHEMY_EXAMPLES_URI` — overrides `SQLALCHEMY_EXAMPLES_URI`
+
+   These are applied last, so they take precedence over values in both `config.py` and
+   `superset_config.py`.
+
+:::caution
+Any configuration values defined **below** the override import block at the end of
+`superset/config.py` cannot be overridden by `superset_config.py`. Place all custom settings
+in your own config file rather than editing `config.py` directly.
+:::
+
+### Verifying your configuration
+
+After starting Superset, look for a cyan-colored log line confirming that your config was loaded:
+
+```
+Loaded your LOCAL configuration at [/app/superset_config.py]
+```
+
+If this line is absent, Superset is running with the built-in defaults only. Double-check that
+either `SUPERSET_CONFIG_PATH` points to the correct file or that `superset_config.py` is on the
+`PYTHONPATH`.
 
 The following is an example of just a few of the parameters you can set in your `superset_config.py` file:
 
@@ -548,6 +586,37 @@ CELERY_BEAT_SCHEDULE = {
 ```
 
 Adjust `retention_period_days` to control how long query rows are kept. Companion opt-in tasks (`prune_logs`, `prune_tasks`) exist for pruning the logs and tasks tables; see the commented-out examples in `superset/config.py`. Without enabling these tasks, the metadata database will grow unbounded over time.
+
+## Troubleshooting Configuration
+
+### Config file not loaded
+
+If Superset starts but ignores your `superset_config.py`:
+
+- Verify the `SUPERSET_CONFIG_PATH` environment variable points to the correct absolute path.
+- If you are relying on `PYTHONPATH` discovery instead, confirm that the directory containing
+  `superset_config.py` is on `sys.path` (run `python -c "import sys; print(sys.path)"` in the
+  same environment).
+- Check the startup logs for the cyan "Loaded your LOCAL configuration" message. Its absence
+  means neither loading method found the file.
+
+### Config value not taking effect
+
+- Ensure the variable name is **uppercase**. Only uppercase attributes are imported from
+  `superset_config.py`.
+- Check whether a `SUPERSET__*` environment variable is overriding the value (see
+  [Configuration loading order](#configuration-loading-order) above).
+- Remember that `superset_config.py` cannot override values that are defined after the import
+  block at the bottom of `superset/config.py`.
+
+### Import errors on startup
+
+If Superset logs `Failed to import config` or `Found but failed to import local superset_config`:
+
+- Check for syntax errors in your `superset_config.py`.
+- Ensure all modules imported by your config file are installed in the same Python environment.
+- Run `python -c "import superset_config"` (or
+  `python /path/to/superset_config.py`) to surface the exact error.
 
 :::resources
 - [Blog: Feature Flags in Apache Superset](https://preset.io/blog/feature-flags-in-apache-superset-and-preset/)
