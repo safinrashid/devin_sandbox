@@ -31,8 +31,9 @@ from superset.exceptions import (
     LockAlreadyHeldException,
     ScreenshotImageNotAvailableException,
 )
-from superset.extensions import event_logger
+from superset.extensions import event_logger as _event_logger_proxy
 from superset.utils.hashing import hash_from_dict
+from superset.utils.log import AbstractEventLogger
 from superset.utils.urls import modify_url_query
 from superset.utils.webdriver import (
     ChartStandaloneMode,
@@ -42,6 +43,8 @@ from superset.utils.webdriver import (
     WebDriverSelenium,
     WindowSize,
 )
+
+event_logger = cast(AbstractEventLogger, _event_logger_proxy)
 
 logger = logging.getLogger(__name__)
 
@@ -351,7 +354,7 @@ class BaseScreenshot:
         crop: bool = True,
     ) -> bytes:
         thumb_size = thumb_size or cls.thumb_size
-        img = Image.open(BytesIO(img_bytes))
+        img: Image.Image = Image.open(BytesIO(img_bytes))
         logger.debug("Selenium image size: %s", str(img.size))
         if crop and img.size[1] != cls.window_size[1]:
             desired_ratio = float(cls.window_size[1]) / cls.window_size[0]

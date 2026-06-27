@@ -915,7 +915,8 @@ def send_email_smtp(  # pylint: disable=invalid-name,too-many-arguments,too-many
         msg.attach(image)
     msg_mutator = config["EMAIL_HEADER_MUTATOR"]
     # the base notification returns the message without any editing.
-    new_msg = msg_mutator(msg, **(header_data or {}))
+    header_kwargs: dict[str, Any] = dict(header_data) if header_data else {}
+    new_msg = msg_mutator(msg, **header_kwargs)
     new_to = new_msg["To"].split(", ") if "To" in new_msg else []
     new_cc = new_msg["Cc"].split(", ") if "Cc" in new_msg else []
     new_recipients = new_to + new_cc + smtp_mail_bcc

@@ -28,10 +28,10 @@ except ModuleNotFoundError:
 
 
 def build_pdf_from_screenshots(snapshots: list[bytes]) -> bytes:
-    images = []
+    images: list[Image.Image] = []
 
     for snap in snapshots:
-        img = Image.open(BytesIO(snap))
+        img: Image.Image = Image.open(BytesIO(snap))
         if img.mode == "RGBA":
             img = img.convert("RGB")
         images.append(img)
