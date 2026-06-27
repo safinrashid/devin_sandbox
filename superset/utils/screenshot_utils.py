@@ -34,10 +34,7 @@ except ImportError:
     PlaywrightTimeout = Exception
 
 if TYPE_CHECKING:
-    try:
-        from playwright.sync_api import Page
-    except ImportError:
-        Page = None
+    from playwright.sync_api import FloatRect, Page
 
 
 def combine_screenshot_tiles(screenshot_tiles: list[bytes]) -> bytes:
@@ -210,7 +207,7 @@ def take_tiled_screenshot(
                 continue
 
             # Clip to capture only the current tile portion of the element
-            clip = {
+            clip: FloatRect = {
                 "x": clip_x,
                 "y": clip_y,
                 "width": dashboard_width,

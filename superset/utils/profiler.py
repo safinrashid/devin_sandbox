@@ -15,8 +15,9 @@
 # specific language governing permissions and limitations
 # under the License.
 
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 from unittest import mock
+from wsgiref.types import StartResponse
 
 from werkzeug.wrappers import Request, Response
 
@@ -24,6 +25,8 @@ try:
     from pyinstrument import Profiler
 except ModuleNotFoundError:
     Profiler = None
+
+WSGIApp = Callable[[dict[str, Any], StartResponse], Iterable[bytes]]
 
 
 class SupersetProfiler:  # pylint: disable=too-few-public-methods
@@ -36,16 +39,18 @@ class SupersetProfiler:  # pylint: disable=too-few-public-methods
 
     def __init__(
         self,
-        app: Callable[[Any, Any], Any],
+        app: WSGIApp,
         interval: float = 0.0001,
-    ):
+    ) -> None:
         self.app = app
         self.interval = interval
 
-    @Request.application
-    def __call__(self, request: Request) -> Response:
+    def __call__(
+        self, environ: dict[str, Any], start_response: StartResponse
+    ) -> Iterable[bytes]:
+        request = Request(environ)
         if request.args.get("_instrument") != "1":
-            return Response.from_app(self.app, request.environ)
+            return Response.from_app(self.app, environ)(environ, start_response)
 
         if Profiler is None:
             raise Exception(  # pylint: disable=broad-exception-raised
@@ -57,7 +62,8 @@ class SupersetProfiler:  # pylint: disable=too-few-public-methods
         # call original request
         fake_start_response = mock.MagicMock()
         with profiler:
-            self.app(request.environ, fake_start_response)
+            self.app(environ, fake_start_response)
 
         # return HTML profiling information
-        return Response(profiler.output_html(), mimetype="text/html")
+        response = Response(profiler.output_html(), mimetype="text/html")
+        return response(environ, start_response)

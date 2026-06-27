@@ -219,7 +219,7 @@ class WebDriverPlaywright(WebDriverProxy):
 
     @staticmethod
     def find_unexpected_errors(page: Page) -> list[str]:
-        error_messages = []
+        error_messages: list[str] = []
 
         try:
             alert_divs = page.get_by_role("alert").all()
@@ -237,7 +237,9 @@ class WebDriverPlaywright(WebDriverProxy):
                 err_msg_div = page.locator(".ant-modal-content .ant-modal-body")
                 #
                 # # collect error message
-                error_messages.append(err_msg_div.text_content())
+                text = err_msg_div.text_content()
+                if text is not None:
+                    error_messages.append(text)
                 #
                 # # Use HTML so that error messages are shown in the same style (color)
                 error_as_html = err_msg_div.inner_html().replace("'", "\\'")

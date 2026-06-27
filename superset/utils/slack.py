@@ -17,7 +17,7 @@
 
 
 import logging
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
 from flask import current_app as app
 from slack_sdk import WebClient
@@ -67,7 +67,7 @@ def get_slack_client() -> WebClient:
     key="slack_conversations_list",
     cache=cache_manager.cache,
 )
-def get_channels() -> list[SlackChannelSchema]:
+def get_channels() -> list[dict[str, Any]]:
     """
     Retrieves a list of all conversations accessible by the bot
     from the Slack API, and caches results (to avoid rate limits).
@@ -77,7 +77,7 @@ def get_channels() -> list[SlackChannelSchema]:
     """
     client = get_slack_client()
     channel_schema = SlackChannelSchema()
-    channels: list[SlackChannelSchema] = []
+    channels: list[dict[str, Any]] = []
     extra_params = {"types": ",".join(SlackChannelTypes)}
     cursor = None
     page_count = 0
@@ -126,7 +126,7 @@ def get_channels_with_search(
     types: Optional[list[SlackChannelTypes]] = None,
     exact_match: bool = False,
     force: bool = False,
-) -> list[SlackChannelSchema]:
+) -> list[dict[str, Any]]:
     """
     The slack api is paginated but does not include search, so we need to fetch
     all channels and filter them ourselves
@@ -151,7 +151,7 @@ def get_channels_with_search(
         raise SupersetException(f"Failed to list channels: {ex}") from ex
 
     if types and not len(types) == len(SlackChannelTypes):
-        conditions: list[Callable[[SlackChannelSchema], bool]] = []
+        conditions: list[Callable[[dict[str, Any]], bool]] = []
         if SlackChannelTypes.PUBLIC in types:
             conditions.append(lambda channel: not channel["is_private"])
         if SlackChannelTypes.PRIVATE in types:
@@ -201,7 +201,7 @@ def should_use_v2_api() -> bool:
         return False
 
 
-def get_user_avatar(email: str, client: WebClient = None) -> str:
+def get_user_avatar(email: str, client: WebClient | None = None) -> str:
     client = client or get_slack_client()
     try:
         response = client.users_lookupByEmail(email=email)
