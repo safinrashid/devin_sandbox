@@ -351,7 +351,7 @@ class BaseScreenshot:
         crop: bool = True,
     ) -> bytes:
         thumb_size = thumb_size or cls.thumb_size
-        img = Image.open(BytesIO(img_bytes))
+        img: Image.Image = Image.open(BytesIO(img_bytes))
         logger.debug("Selenium image size: %s", str(img.size))
         if crop and img.size[1] != cls.window_size[1]:
             desired_ratio = float(cls.window_size[1]) / cls.window_size[0]
